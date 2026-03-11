@@ -1,36 +1,149 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Streaming SMB Network Drive Browser (Next.js)
 
-## Getting Started
+A web-based SMB/CIFS file explorer with streaming file APIs and a lazy-loading folder UI.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- `GET /api/smb/list` directory listing
+- `GET /api/smb/download` streamed file download
+- `POST /api/smb/download-zip` streamed ZIP archive download
+- `POST /api/smb/upload` multipart file upload
+- `DELETE /api/smb/delete` file deletion
+- `GET /api/smb/preview` inline image/text preview
+- Secure path normalization and traversal protection
+- Error mapping for authentication failure and missing paths
+- Lazy tree loading with React Suspense and per-node loaders
+- Directory cache to avoid redundant list calls after re-expand
+- Breadcrumb navigation and file detail panel
+
+## Requirements
+
+- Node.js 20+
+- Docker Desktop (for local Samba)
+
+## Environment Variables
+
+Copy `.env.example` to `.env.local` and update values as needed:
+
+```ini
+SMB_HOST=localhost
+SMB_PORT=445
+SMB_SHARE=share
+SMB_USERNAME=user
+SMB_PASSWORD=pass
+SMB_DOMAIN=
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Start Samba Test Server
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+docker compose up -d samba
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The compose setup creates:
 
-## Learn More
+- User: `user` (default)
+- Share: `share`
+- SMB ports: `139` and `445`
 
-To learn more about Next.js, take a look at the following resources:
+## Run App
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm install
+npm run dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open `http://localhost:3000`.
 
-## Deploy on Vercel
+## API Contracts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 1. List Directory
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `GET /api/smb/list?path=/subfolder`
+
+Response:
+
+```json
+[
+	{
+		"name": "example.txt",
+		"type": "file",
+		"size": 123,
+		"lastModified": "2026-03-09T10:00:00.000Z"
+	}
+]
+```
+
+### 2. Download Single File
+
+- `GET /api/smb/download?path=/folder/file.txt`
+
+Headers include `Content-Type`, `Content-Disposition`, and `Content-Length` (when available).
+
+### 3. Download ZIP
+
+- `POST /api/smb/download-zip`
+
+Request:
+
+```json
+{
+	"paths": ["/a.txt", "/b.txt"]
+}
+```
+
+Response headers include:
+
+- `Content-Type: application/zip`
+- `Content-Disposition: attachment; filename="archive.zip"`
+- `Transfer-Encoding: chunked`
+
+### 4. Upload
+
+- `POST /api/smb/upload?path=/uploads`
+- Body: `multipart/form-data` with field `file`
+
+### 5. Delete
+
+- `DELETE /api/smb/delete?path=/file_to_delete.txt`
+
+### 6. Preview
+
+- `GET /api/smb/preview?path=/test.png`
+- Uses inline `Content-Disposition`
+
+## Error Contracts
+
+- Invalid credentials: `401` or `403`
+
+```json
+{
+	"error": "Authentication failed. Please check your credentials."
+}
+```
+
+- Missing path: `404`
+
+```json
+{
+	"error": "Path not found."
+}
+```
+
+## Frontend Test IDs
+
+- `data-test-id="file-browser-container"`
+- `data-test-id="tree-folder-node-<folder_name>"`
+- `data-test-id="tree-loading-<folder_name>"`
+- `data-test-id="tree-children-<folder_name>"`
+- `data-test-id="breadcrumb-bar"`
+- `data-test-id="breadcrumb-link-<segment_name>"`
+
+## Validation Commands
+
+```bash
+npm run lint
+npm run build
+```
+
+Then validate runtime endpoints against the Samba server.

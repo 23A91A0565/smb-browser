@@ -1,0 +1,35 @@
+services:
+  samba:
+    image: dperson/samba:latest
+    container_name: samba-server
+    ports:
+      - "139:139"
+      - "445:445"
+    command: >
+      -u "${SMB_USERNAME:-user};${SMB_PASSWORD:-pass}"
+      -s "share;/mount;yes;no;no;${SMB_USERNAME:-user}"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/445'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      SMB_HOST: samba
+      SMB_PORT: 445
+      SMB_SHARE: share
+      SMB_USERNAME: ${SMB_USERNAME:-user}
+      SMB_PASSWORD: ${SMB_PASSWORD:-pass}
+      NODE_OPTIONS: --openssl-legacy-provider
+    ports:
+      - "3000:3000"
+    depends_on:
+      samba:
+        condition: service_healthy
+    restart: unless-stopped

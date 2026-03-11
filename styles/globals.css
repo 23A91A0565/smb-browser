@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+:root {
+  --bg-a: #fff7ed;
+  --bg-b: #eff6ff;
+  --surface: #ffffff;
+  --text: #0f172a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#__next {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  color: var(--text);
+  background:
+    radial-gradient(1200px 700px at 10% -20%, rgba(251, 191, 36, 0.16), transparent 60%),
+    radial-gradient(1200px 700px at 90% 0%, rgba(56, 189, 248, 0.16), transparent 50%),
+    linear-gradient(180deg, var(--bg-a), var(--bg-b));
+}
